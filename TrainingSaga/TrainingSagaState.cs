@@ -1,0 +1,18 @@
+﻿using MassTransit;
+
+namespace TrainingSaga
+{
+    public class TrainingSagaState : SagaStateMachineInstance
+    {
+        public Guid CorrelationId { get; set; } // Links all messages together // The unique ID for this specific flow
+        public string CurrentState { get; set; } // e.g., "Started" or "Completed"
+
+        // Concurrency property (mapped automatically by MT)
+        public byte[] RowVersion { get; set; }
+
+        //public DateTime? StartTime { get; set; }
+        public Guid UserId { get; set; }
+        public int TotalHearts { get; set; }
+
+    }
+}

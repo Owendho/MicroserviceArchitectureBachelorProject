@@ -1,0 +1,117 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- Databases ---
+
+  traininglog-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=YourPassword123!
+    ports:
+      - "1443:1433"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'YourPassword123!' -Q 'SELECT 1' -C"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - sql_training_data:/var/opt/mssql
+
+  statistics-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=YourPassword123!
+    ports:
+      - "1444:1433"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'YourPassword123!' -Q 'SELECT 1' -C"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - sql_statistics_data:/var/opt/mssql
+
+  trainingsaga-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=YourPassword123!
+    ports:
+      - "1445:1433"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'YourPassword123!' -Q 'SELECT 1' -C"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - sql_trainingsaga_data:/var/opt/mssql
+
+  # --- Services ---
+
+  traininglogservice:
+    build:
+      context: .
+      dockerfile: TrainingLogService/Dockerfile
+      target: final
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=traininglog-db;Database=TrainingLog;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
+      - RabbitMqConf__Host=rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      traininglog-db:
+        condition: service_healthy
+    ports:
+      - "8081:8080"
+
+  statisticsservice:
+    build:
+      context: .
+      dockerfile: StatisticsService/Dockerfile
+      target: final
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=statistics-db;Database=TrainingStatistics;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
+      - RabbitMqConf__Host=rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      statistics-db:
+        condition: service_healthy
+    ports:
+      - "8082:8080"
+
+  trainingsaga:
+    build:
+      context: .
+      dockerfile: TrainingSaga/Dockerfile
+      target: final
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=trainingsaga-db;Database=TrainingSaga;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
+      - RabbitMqConf__Host=rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      trainingsaga-db:
+        condition: service_healthy
+    ports:
+      - "8083:8080"
+
+volumes:
+  sql_training_data:
+  sql_statistics_data:
+  sql_trainingsaga_data:

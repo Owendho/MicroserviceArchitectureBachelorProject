@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="IqniterMicroservice.Contracts/IqniterMicroservice.Contracts.csproj" Id="6c230bc7-8817-4f52-bcf4-3534eba19181" />
+  <Project Path="StatisticsService/StatisticsService.csproj" />
+  <Project Path="TrainingLogService/TrainingLogService.csproj" />
+  <Project Path="TrainingSaga/TrainingSaga.csproj" Id="e2135085-c8a7-4315-9b9f-4b7aece08fa9" />
+</Solution>
