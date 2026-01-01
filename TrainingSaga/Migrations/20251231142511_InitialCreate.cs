@@ -10,7 +10,7 @@ namespace TrainingSaga.Migrations
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
-        {
+        {/*
             migrationBuilder.CreateTable(
                 name: "TrainingSagaState",
                 columns: table => new
@@ -19,12 +19,14 @@ namespace TrainingSaga.Migrations
                     CurrentState = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
                     RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
                     UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    TotalHearts = table.Column<int>(type: "int", nullable: false)
+                    TotalHearts = table.Column<int>(type: "int", nullable: false),
+                    StatisticsUpdated = table.Column<bool>(type: "bit", nullable: false),
+                    UserHealthUpdated = table.Column<bool>(type: "bit", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_TrainingSagaState", x => x.CorrelationId);
-                });
+                });*/
         }
 
         /// <inheritdoc />

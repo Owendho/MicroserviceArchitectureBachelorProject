@@ -38,8 +38,14 @@ namespace TrainingSaga.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<bool>("StatisticsUpdated")
+                        .HasColumnType("bit");
+
                     b.Property<int>("TotalHearts")
                         .HasColumnType("int");
+
+                    b.Property<bool>("UserHealthUpdated")
+                        .HasColumnType("bit");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");

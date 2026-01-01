@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="AccountService/AccountService.csproj" Id="1709ab5b-5c55-47c5-8a00-f0e7862dc3b2" />
   <Project Path="IqniterMicroservice.Contracts/IqniterMicroservice.Contracts.csproj" Id="6c230bc7-8817-4f52-bcf4-3534eba19181" />
   <Project Path="StatisticsService/StatisticsService.csproj" />
   <Project Path="TrainingLogService/TrainingLogService.csproj" />

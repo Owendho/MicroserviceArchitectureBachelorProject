@@ -41,6 +41,29 @@ namespace TrainingLogService.Migrations
 
                     b.ToTable("HeartsLogs");
                 });
+
+            modelBuilder.Entity("TrainingLogService.DataModels.UserHealthInfo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("HeartRateMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("UserID")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("UserHealthInfo");
+                });
 #pragma warning restore 612, 618
         }
     }

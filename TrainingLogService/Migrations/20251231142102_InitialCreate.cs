@@ -10,7 +10,7 @@ namespace TrainingLogService.Migrations
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
-        {
+        {/*
             migrationBuilder.CreateTable(
                 name: "HeartsLogs",
                 columns: table => new
@@ -24,6 +24,21 @@ namespace TrainingLogService.Migrations
                 {
                     table.PrimaryKey("PK_HeartsLogs", x => x.Id);
                 });
+
+            migrationBuilder.CreateTable(
+                name: "UserHealthInfo",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    UserID = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    Weight = table.Column<int>(type: "int", nullable: false),
+                    Height = table.Column<int>(type: "int", nullable: false),
+                    HeartRateMax = table.Column<int>(type: "int", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_UserHealthInfo", x => x.Id);
+                });*/
         }
 
         /// <inheritdoc />
@@ -31,6 +46,9 @@ namespace TrainingLogService.Migrations
         {
             migrationBuilder.DropTable(
                 name: "HeartsLogs");
+
+            migrationBuilder.DropTable(
+                name: "UserHealthInfo");
         }
     }
 }
