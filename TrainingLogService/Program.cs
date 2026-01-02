@@ -31,7 +31,7 @@ builder.Services.AddMassTransit(x =>
     x.UsingRabbitMq((context, cfg) =>
     {
         var rabbitHost = builder.Configuration["RabbitMqConf:Host"] ?? "localhost";
-        cfg.Host("rabbitmq");
+        cfg.Host(rabbitHost); //prevously "rabbitmq"
 
         cfg.ReceiveEndpoint("traininglog-service", e =>
         {
@@ -51,8 +51,9 @@ builder.Services.AddOpenTelemetry()
         .AddAspNetCoreInstrumentation()
         .AddOtlpExporter(options =>
         {
-            // This is the internal AKS address of your OTel Collector
-            options.Endpoint = new Uri("http://otel-collector.monitoring.svc.cluster.local:4317");
+            // SWARM FIX: Use the service name defined in your yaml
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
             options.Protocol = OtlpExportProtocol.Grpc;
         }));
 
@@ -76,7 +77,7 @@ using (var scope = app.Services.CreateScope())
         while (retries > 0)
         {
             if (context.Database.CanConnect()) break;
-            await Task.Delay(2000);
+            await Task.Delay(15000);
             retries--;
         }
 

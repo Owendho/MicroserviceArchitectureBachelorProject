@@ -2,6 +2,9 @@ using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
+using OpenTelemetry;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Metrics;
 using TrainingSaga;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,17 +29,31 @@ builder.Services.AddMassTransit(x =>
             r.UseSqlServer();
         });
 
+
+
     // Configure the RabbitMQ Transport
     x.UsingRabbitMq((context, cfg) =>
     {
         // "rabbitmq" is the service name in your docker-compose
         var rabbitHost = builder.Configuration["RabbitMqConf:Host"] ?? "localhost";
-        cfg.Host("rabbitmq");
+        cfg.Host(rabbitHost); //prevously "rabbitmq"
 
         // This automatically sets up the endpoints for the Saga
         cfg.ConfigureEndpoints(context);
     });
 });
+
+//Open telemetry metrics
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(metrics => metrics
+        .AddAspNetCoreInstrumentation()
+        .AddOtlpExporter(options =>
+        {
+            // SWARM FIX: Use the service name defined in your yaml
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
+            options.Protocol = OtlpExportProtocol.Grpc;
+        }));
 
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -62,7 +79,7 @@ using (var scope = app.Services.CreateScope())
         while (retries > 0)
         {
             if (context.Database.CanConnect()) break;
-            await Task.Delay(2000);
+            await Task.Delay(15000);
             retries--;
         }
         context.Database.Migrate();

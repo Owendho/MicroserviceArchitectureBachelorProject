@@ -1,0 +1,179 @@
+version: '3.8'
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - microservice_net
+    deploy:
+      restart_policy:
+        condition: on-failure
+
+# --- Observability Stack ---
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-config.yaml:/etc/otel-collector-config.yaml
+    networks:
+      - microservice_net
+    deploy:
+      replicas: 1
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - microservice_net
+    deploy:
+      replicas: 1
+
+  grafana:
+    image: grafana/grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - microservice_net
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    deploy:
+      replicas: 1
+
+  # --- Databases ---
+  # Note: In a production Swarm, you would use placement constraints 
+  # to ensure DBs stay on nodes with the correct persistent storage.
+
+  traininglog-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=YourPassword123!
+    networks:
+      - microservice_net
+    volumes:
+      - sql_training_data:/var/opt/mssql
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  statistics-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=YourPassword123!
+    networks:
+      - microservice_net
+    volumes:
+      - sql_statistics_data:/var/opt/mssql
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  account-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=YourPassword123!
+    networks:
+      - microservice_net
+    volumes:
+      - sql_account_data:/var/opt/mssql
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  trainingsaga-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=YourPassword123!
+    networks:
+      - microservice_net
+    volumes:
+      - sql_trainingsaga_data:/var/opt/mssql
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  # --- Services ---
+  # REPLACE 'your-registry/' with your actual Docker Hub username or local registry address
+
+  traininglogservice:
+    image: lucanvil/statisticsservice:latest
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=traininglog-db;Database=TrainingLog;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
+      - RabbitMqConf__Host=rabbitmq
+      - OTEL_COLLECTOR_HOST=otel-collector
+    ports:
+      - "8081:8080"
+    networks:
+      - microservice_net
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 10s
+
+  statisticsservice:
+    image: lucanvil/accountservice:latest
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=statistics-db;Database=TrainingStatistics;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
+      - RabbitMqConf__Host=rabbitmq
+      - OTEL_COLLECTOR_HOST=otel-collector
+    ports:
+      - "8082:8080"
+    networks:
+      - microservice_net
+    deploy:
+      replicas: 2
+
+  accountservice:
+    image: your-registry/accountservice:latest
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=account-db;Database=AccountInfo;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
+      - RabbitMqConf__Host=rabbitmq
+      - OTEL_COLLECTOR_HOST=otel-collector
+    ports:
+      - "8084:8080"
+    networks:
+      - microservice_net
+    deploy:
+      replicas: 2
+
+  trainingsaga:
+    image: lucanvil/trainingsaga:latest
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=trainingsaga-db;Database=TrainingSaga;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
+      - RabbitMqConf__Host=rabbitmq
+      - OTEL_COLLECTOR_HOST=otel-collector
+    ports:
+      - "8083:8080"
+    networks:
+      - microservice_net
+    deploy:
+      replicas: 1 # Sagas are often kept at 1 to avoid race conditions unless designed otherwise
+
+networks:
+  microservice_net:
+    driver: overlay
+
+volumes:
+  sql_training_data:
+  sql_statistics_data:
+  sql_trainingsaga_data:
+  sql_account_data:

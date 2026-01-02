@@ -15,7 +15,7 @@ services:
       retries: 5
 
   # --- Databases ---
-  # Note: Keeping these as official Microsoft images to save space in your ACR
+
   traininglog-db:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
@@ -76,17 +76,18 @@ services:
     volumes:
       - sql_trainingsaga_data:/var/opt/mssql
 
-  # --- Services (Custom Images for ACR) ---
+  # --- Services ---
 
   traininglogservice:
+    image: lucanvil/traininglogservice:latest
     build:
       context: .
       dockerfile: TrainingLogService/Dockerfile
       target: final
-    image: bachelormicroservice.azurecr.io/traininglogservice:${APP_VERSION}
     environment:
       - ConnectionStrings__DefaultConnection=Server=traininglog-db;Database=TrainingLog;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
+      - OTEL_COLLECTOR_HOST=otel-collector
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -96,14 +97,15 @@ services:
       - "8081:8080"
 
   statisticsservice:
+    image: lucanvil/statisticsservice:latest
     build:
       context: .
       dockerfile: StatisticsService/Dockerfile
       target: final
-    image: bachelormicroservice.azurecr.io/statisticsservice:${APP_VERSION}
     environment:
       - ConnectionStrings__DefaultConnection=Server=statistics-db;Database=TrainingStatistics;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
+      - OTEL_COLLECTOR_HOST=otel-collector
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -113,14 +115,15 @@ services:
       - "8082:8080"
 
   accountservice:
+    image: lucanvil/accountservice:latest
     build:
       context: .
       dockerfile: AccountService/Dockerfile
       target: final
-    image: bachelormicroservice.azurecr.io/accountservice:${APP_VERSION}
     environment:
       - ConnectionStrings__DefaultConnection=Server=account-db;Database=AccountInfo;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
+      - OTEL_COLLECTOR_HOST=otel-collector
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -130,14 +133,15 @@ services:
       - "8084:8080"
 
   trainingsaga:
+    image: lucanvil/trainingsaga:latest
     build:
       context: .
       dockerfile: TrainingSaga/Dockerfile
       target: final
-    image: bachelormicroservice.azurecr.io/trainingsaga:${APP_VERSION}
     environment:
       - ConnectionStrings__DefaultConnection=Server=trainingsaga-db;Database=TrainingSaga;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
+      - OTEL_COLLECTOR_HOST=otel-collector
     depends_on:
       rabbitmq:
         condition: service_healthy
