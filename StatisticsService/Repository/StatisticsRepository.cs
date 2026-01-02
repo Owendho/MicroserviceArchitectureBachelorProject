@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
-using StatisticsService.DataModels;
+﻿using StatisticsService.DataModels;
 using StatisticsService.Persistance;
+using Microsoft.EntityFrameworkCore;
 
 namespace StatisticsService.Repository
 {
@@ -8,8 +8,15 @@ namespace StatisticsService.Repository
     {
         private readonly StatisticsDbContext _context;
 
+        // ADD THIS CONSTRUCTOR
+        public StatisticsRepository(StatisticsDbContext context)
+        {
+            _context = context;
+        }
+
         public async Task SubtractHeartsAsync(Guid userId, int hearts, Guid correlationId)
         {
+            // Now _context won't be null!
             using var transaction = await _context.Database.BeginTransactionAsync();
 
             // 1. Idempotency Check
@@ -17,7 +24,6 @@ namespace StatisticsService.Repository
             if (alreadyDone) return;
 
             // 2. Business Logic
-            // (Assuming HeartsLog or a UserStats table holds the current balance)
             var log = await _context.HeartsLogs.FirstOrDefaultAsync(x => x.UserID == userId);
             if (log != null)
             {
@@ -27,6 +33,7 @@ namespace StatisticsService.Repository
             // 3. Save tracking record
             _context.CompensatedSagas.Add(new CompensatedSaga
             {
+                Id = Guid.NewGuid(), // Ensure you have an Id for the PK
                 CorrelationId = correlationId,
                 CompensatedAt = DateTime.UtcNow
             });

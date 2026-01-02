@@ -15,7 +15,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - microservice_net
+      - iqniter_app_network
     deploy:
       restart_policy:
         condition: on-failure
@@ -28,7 +28,7 @@ services:
     volumes:
       - ./otel-config.yaml:/etc/otel-collector-config.yaml
     networks:
-      - microservice_net
+      - iqniter_app_network
     deploy:
       replicas: 1
 
@@ -39,7 +39,7 @@ services:
     ports:
       - "9090:9090"
     networks:
-      - microservice_net
+      - iqniter_app_network
     deploy:
       replicas: 1
 
@@ -48,7 +48,7 @@ services:
     ports:
       - "3000:3000"
     networks:
-      - microservice_net
+      - iqniter_app_network
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=admin
     deploy:
@@ -60,11 +60,13 @@ services:
 
   traininglog-db:
     image: mcr.microsoft.com/mssql/server:2022-latest
+    ports:
+      - "1435:1433"  # This is the crucial line
     environment:
       - ACCEPT_EULA=Y
       - MSSQL_SA_PASSWORD=YourPassword123!
     networks:
-      - microservice_net
+      - iqniter_app_network
     volumes:
       - sql_training_data:/var/opt/mssql
     deploy:
@@ -73,11 +75,13 @@ services:
 
   statistics-db:
     image: mcr.microsoft.com/mssql/server:2022-latest
+    ports:
+      - "1434:1433"  # This is the crucial line
     environment:
       - ACCEPT_EULA=Y
       - MSSQL_SA_PASSWORD=YourPassword123!
     networks:
-      - microservice_net
+      - iqniter_app_network
     volumes:
       - sql_statistics_data:/var/opt/mssql
     deploy:
@@ -86,11 +90,13 @@ services:
 
   account-db:
     image: mcr.microsoft.com/mssql/server:2022-latest
+    ports:
+      - "1433:1433"  # This is the crucial line
     environment:
       - ACCEPT_EULA=Y
       - MSSQL_SA_PASSWORD=YourPassword123!
     networks:
-      - microservice_net
+      - iqniter_app_network
     volumes:
       - sql_account_data:/var/opt/mssql
     deploy:
@@ -99,11 +105,13 @@ services:
 
   trainingsaga-db:
     image: mcr.microsoft.com/mssql/server:2022-latest
+    ports:
+      - "1436:1433"  # This is the crucial line
     environment:
       - ACCEPT_EULA=Y
       - MSSQL_SA_PASSWORD=YourPassword123!
     networks:
-      - microservice_net
+      - iqniter_app_network
     volumes:
       - sql_trainingsaga_data:/var/opt/mssql
     deploy:
@@ -114,7 +122,7 @@ services:
   # REPLACE 'your-registry/' with your actual Docker Hub username or local registry address
 
   traininglogservice:
-    image: lucanvil/statisticsservice:latest
+    image: lucanvil/traininglogservice:latest
     environment:
       - ConnectionStrings__DefaultConnection=Server=traininglog-db;Database=TrainingLog;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
@@ -122,7 +130,7 @@ services:
     ports:
       - "8081:8080"
     networks:
-      - microservice_net
+      - iqniter_app_network
     deploy:
       replicas: 2
       update_config:
@@ -130,7 +138,7 @@ services:
         delay: 10s
 
   statisticsservice:
-    image: lucanvil/accountservice:latest
+    image: lucanvil/statisticsservice:latest
     environment:
       - ConnectionStrings__DefaultConnection=Server=statistics-db;Database=TrainingStatistics;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
@@ -138,12 +146,12 @@ services:
     ports:
       - "8082:8080"
     networks:
-      - microservice_net
+      - iqniter_app_network
     deploy:
       replicas: 2
 
   accountservice:
-    image: your-registry/accountservice:latest
+    image: lucanvil/accountservice:latest
     environment:
       - ConnectionStrings__DefaultConnection=Server=account-db;Database=AccountInfo;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
@@ -151,7 +159,7 @@ services:
     ports:
       - "8084:8080"
     networks:
-      - microservice_net
+      - iqniter_app_network
     deploy:
       replicas: 2
 
@@ -164,12 +172,12 @@ services:
     ports:
       - "8083:8080"
     networks:
-      - microservice_net
+      - iqniter_app_network
     deploy:
       replicas: 1 # Sagas are often kept at 1 to avoid race conditions unless designed otherwise
 
 networks:
-  microservice_net:
+  iqniter_app_network:
     driver: overlay
 
 volumes:

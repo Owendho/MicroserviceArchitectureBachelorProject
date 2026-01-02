@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using TrainingSaga;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,7 +51,17 @@ builder.Services.AddOpenTelemetry()
         .AddAspNetCoreInstrumentation()
         .AddOtlpExporter(options =>
         {
-            // SWARM FIX: Use the service name defined in your yaml
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
+            options.Protocol = OtlpExportProtocol.Grpc;
+        }))
+    .WithTracing(tracing => tracing
+        .AddAspNetCoreInstrumentation() // Captures incoming HTTP requests
+        .AddHttpClientInstrumentation() // Captures outgoing HTTP calls
+        .AddSource("MassTransit")       // IMPORTANT: Captures RabbitMQ messages & Sagas
+        .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService("TrainingLogService"))
+        .AddOtlpExporter(options =>
+        {
             var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
             options.Endpoint = new Uri($"http://{otelHost}:4317");
             options.Protocol = OtlpExportProtocol.Grpc;

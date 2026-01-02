@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using System.Data.Entity;
 using TrainingLogService.Consumers;
 using TrainingLogService.Persistance;
@@ -33,10 +35,17 @@ builder.Services.AddMassTransit(x =>
         var rabbitHost = builder.Configuration["RabbitMqConf:Host"] ?? "localhost";
         cfg.Host(rabbitHost); //prevously "rabbitmq"
 
+        /*
         cfg.ReceiveEndpoint("traininglog-service", e =>
         {
             e.ConfigureConsumer<UpdatedUserHealthConsumer>(context);
         });
+        *//*
+        cfg.ReceiveEndpoint("traininglog-service", e =>
+        {
+            // This forces the endpoint to handle this specific command
+            e.Consumer<UpdatedUserHealthConsumer>(context);
+        });*/
 
         // Automatically configures endpoints for all consumers
         cfg.ConfigureEndpoints(context); //automatic way
@@ -51,7 +60,17 @@ builder.Services.AddOpenTelemetry()
         .AddAspNetCoreInstrumentation()
         .AddOtlpExporter(options =>
         {
-            // SWARM FIX: Use the service name defined in your yaml
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
+            options.Protocol = OtlpExportProtocol.Grpc;
+        }))
+    .WithTracing(tracing => tracing
+        .AddAspNetCoreInstrumentation() // Captures incoming HTTP requests
+        .AddHttpClientInstrumentation() // Captures outgoing HTTP calls
+        .AddSource("MassTransit")       // IMPORTANT: Captures RabbitMQ messages & Sagas
+        .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService("TrainingLogService"))
+        .AddOtlpExporter(options =>
+        {
             var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
             options.Endpoint = new Uri($"http://{otelHost}:4317");
             options.Protocol = OtlpExportProtocol.Grpc;

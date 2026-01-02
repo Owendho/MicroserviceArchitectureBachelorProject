@@ -1,27 +1,26 @@
 ﻿using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TrainingSaga;
 
-namespace TrainingSaga
+
+public class TrainingSagaStateMap : SagaClassMap<TrainingSagaState>, IEntityTypeConfiguration<TrainingSagaState>
 {
-    public class TrainingSagaStateMap : SagaClassMap<TrainingSagaState>, IEntityTypeConfiguration<TrainingSagaState>
+    protected override void Configure(EntityTypeBuilder<TrainingSagaState> entity, ModelBuilder model)
     {
-        protected override void Configure(EntityTypeBuilder<TrainingSagaState> entity, ModelBuilder model)
-        {
-            entity.Property(x => x.CurrentState).HasMaxLength(64);
+        // ADD THIS LINE - Force EF to use the exact table name you created in SQL
+        entity.ToTable("TrainingSagaState");
 
-            // RowVersion for SQL Server concurrency
-            entity.Property(x => x.RowVersion).IsRowVersion();
+        entity.Property(x => x.CurrentState).HasMaxLength(64);
 
-            // Ensure the CorrelationId is the Primary Key
-            entity.HasKey(x => x.CorrelationId);
-            entity.Property(x => x.CorrelationId).ValueGeneratedNever();
-        }
+        entity.Property(x => x.RowVersion).IsRowVersion();
 
-        // This method satisfies the EF Core scanner
-        public void Configure(EntityTypeBuilder<TrainingSagaState> entity)
-        {
-            Configure(entity, null!);
-        }
+        entity.HasKey(x => x.CorrelationId);
+        entity.Property(x => x.CorrelationId).ValueGeneratedNever();
+    }
+
+    public void Configure(EntityTypeBuilder<TrainingSagaState> entity)
+    {
+        Configure(entity, null!);
     }
 }

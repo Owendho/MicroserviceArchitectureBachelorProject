@@ -32,6 +32,12 @@ namespace TrainingSaga.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<int>("HeartRateMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -50,9 +56,12 @@ namespace TrainingSaga.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Weight")
+                        .HasColumnType("int");
+
                     b.HasKey("CorrelationId");
 
-                    b.ToTable("TrainingSagaState");
+                    b.ToTable("TrainingSagaState", (string)null);
                 });
 #pragma warning restore 612, 618
         }

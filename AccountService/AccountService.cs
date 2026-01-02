@@ -17,17 +17,17 @@ namespace AccountService
 
         public async Task UpdateUserHealthInfo(Guid userId, int weight, int height, int heartratemax)
         {
-            var userInfo = new UserHealthInfoModel { UserID = userId, Weight = weight, Height = height, HeartRateMax = heartratemax};
+            var userInfo = new UserHealthInfoModel { Id = Guid.NewGuid(),UserID = userId, Weight = weight, Height = height, HeartRateMax = heartratemax};
             _accountDb.Add(userInfo);
             await _accountDb.SaveChangesAsync();
 
             await _publishEndpoint.Publish<UserHealthUpdated>(new
             {
-                CorrelationId = Guid.NewGuid(),
-                UserID = userId,
-                Weight = weight,
-                Height = height,
-                Heartratemax = heartratemax
+                CorrelationId = Guid.NewGuid(), // Or a passed in CorrelationId if part of a larger flow
+                UserID = userId,               // Matches Contract
+                HeartRateMax = heartratemax,   // FIXED: Capital 'R' to match Contract
+                Weight = weight,               // Matches Contract
+                Height = height                // Matches Contract
             });
         }
     }

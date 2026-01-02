@@ -23,13 +23,13 @@ namespace TrainingLogService.Consumers
 
             if (userHealthInfo == null)
             {
-                userHealthInfo = new UserHealthInfo { UserID = context.Message.UserID};
+                userHealthInfo = new UserHealthInfo { Id = Guid.NewGuid(),UserID = context.Message.UserID};
                 _trainingLogDbContext.Add(userHealthInfo);
             }
 
-            userHealthInfo.HeartRateMax += context.Message.HeartRateMax;
-            userHealthInfo.Height += context.Message.Height;
-            userHealthInfo.Weight += context.Message.Weight;
+            userHealthInfo.HeartRateMax = context.Message.HeartRateMax;
+            userHealthInfo.Height = context.Message.Height;
+            userHealthInfo.Weight = context.Message.Weight;
 
             await _trainingLogDbContext.SaveChangesAsync();
 
