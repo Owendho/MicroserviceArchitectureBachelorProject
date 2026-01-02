@@ -1,3 +1,4 @@
+using Azure.Identity;
 using IqniterMicroservice.Contracts.CompensatingCommands;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,25 @@ using StatisticsService.Repository;
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+// --- Azure Key Vault Integration ---
+if (!builder.Environment.IsDevelopment())
+{
+    var vaultName = builder.Configuration["KeyVaultName"];
+    if (!string.IsNullOrEmpty(vaultName))
+    {
+        var vaultUri = new Uri($"https://{vaultName}.vault.azure.net/");
+        builder.Configuration.AddAzureKeyVault(vaultUri, new DefaultAzureCredential());
+
+        // Ensure the secret name "ConnectionStrings--SagaConnection" matches exactly what is in the Portal
+        var secretValue = builder.Configuration["ConnectionStrings--StatisticsConnection"];
+        if (!string.IsNullOrEmpty(secretValue))
+        {
+            builder.Configuration["ConnectionStrings:StatisticsDb"] = secretValue;
+        }
+    }
+}
+
 
 // Add services to the container.
 
@@ -46,7 +66,7 @@ builder.Services.AddMassTransit(x =>
     x.UsingRabbitMq((context, cfg) =>
     {
         var rabbitHost = builder.Configuration["RabbitMqConf:Host"] ?? "localhost";
-        cfg.Host("rabbitmq");
+        cfg.Host(rabbitHost);
 
         cfg.ReceiveEndpoint("statistics-heart-queue", e =>
         {

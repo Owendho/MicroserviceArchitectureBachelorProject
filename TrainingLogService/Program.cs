@@ -8,9 +8,33 @@ using OpenTelemetry.Metrics;
 using System.Data.Entity;
 using TrainingLogService.Consumers;
 using TrainingLogService.Persistance;
+using Azure.Identity;
+using Azure.Extensions.AspNetCore.Configuration.Secrets;
 
 
 var builder = WebApplication.CreateBuilder(args);
+// --- Azure Key Vault Integration ---
+if (!builder.Environment.IsDevelopment())
+{
+    // 1. Get the vault name from environment variables (set in your AKS YAML)
+    var vaultName = builder.Configuration["KeyVaultName"];
+
+    if (!string.IsNullOrEmpty(vaultName))
+    {
+        var vaultUri = new Uri($"https://{vaultName}.vault.azure.net/");
+
+        // 2. Connect to Key Vault using Managed Identity (DefaultAzureCredential)
+        builder.Configuration.AddAzureKeyVault(vaultUri, new DefaultAzureCredential());
+
+        // 3. Map your unique secret to the "TraininglogDb" key
+        var secretValue = builder.Configuration["ConnectionStrings--TrainingLogConnection"];
+        if (!string.IsNullOrEmpty(secretValue))
+        {
+            builder.Configuration["ConnectionStrings:TraininglogDb"] = secretValue;
+        }
+    }
+}
+
 var connectionString = builder.Configuration.GetConnectionString("TraininglogDb");
 
 // Add services to the container.
@@ -31,7 +55,7 @@ builder.Services.AddMassTransit(x =>
     x.UsingRabbitMq((context, cfg) =>
     {
         var rabbitHost = builder.Configuration["RabbitMqConf:Host"] ?? "localhost";
-        cfg.Host("rabbitmq");
+        cfg.Host(rabbitHost);
 
         cfg.ReceiveEndpoint("traininglog-service", e =>
         {

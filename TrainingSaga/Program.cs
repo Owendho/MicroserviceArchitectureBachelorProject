@@ -1,12 +1,32 @@
+using Azure.Identity;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
+using Azure.Extensions.AspNetCore.Configuration.Secrets;
 using TrainingSaga;
 
 var builder = WebApplication.CreateBuilder(args);
-var connectionString = builder.Configuration.GetConnectionString("TrainingsagaDb");
+// --- Azure Key Vault Integration ---
+if (!builder.Environment.IsDevelopment())
+{
+    var vaultName = builder.Configuration["KeyVaultName"];
+    if (!string.IsNullOrEmpty(vaultName))
+    {
+        var vaultUri = new Uri($"https://{vaultName}.vault.azure.net/");
+        builder.Configuration.AddAzureKeyVault(vaultUri, new DefaultAzureCredential());
 
+        // Ensure the secret name "ConnectionStrings--SagaConnection" matches exactly what is in the Portal
+        var secretValue = builder.Configuration["ConnectionStrings--SagaConnection"];
+        if (!string.IsNullOrEmpty(secretValue))
+        {
+            builder.Configuration["ConnectionStrings:TrainingSagaDb"] = secretValue;
+        }
+    }
+}
+
+// This will now get the Cloud string in Prod and the Local string in Dev
+var connectionString = builder.Configuration.GetConnectionString("TrainingSagaDb");
 
 builder.Services.AddDbContext<TrainingSagaDbContext>(options =>
 {
@@ -31,7 +51,7 @@ builder.Services.AddMassTransit(x =>
     {
         // "rabbitmq" is the service name in your docker-compose
         var rabbitHost = builder.Configuration["RabbitMqConf:Host"] ?? "localhost";
-        cfg.Host("rabbitmq");
+        cfg.Host(rabbitHost);
 
         // This automatically sets up the endpoints for the Saga
         cfg.ConfigureEndpoints(context);

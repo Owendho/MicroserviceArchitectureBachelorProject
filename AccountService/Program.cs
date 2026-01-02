@@ -1,4 +1,5 @@
 using AccountService.Persistance;
+using Azure.Identity;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -7,9 +8,26 @@ using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
-var connectionString = builder.Configuration.GetConnectionString("AccountDb");
+// --- Azure Key Vault Integration ---
+if (!builder.Environment.IsDevelopment())
+{
+    var vaultName = builder.Configuration["KeyVaultName"];
+    if (!string.IsNullOrEmpty(vaultName))
+    {
+        var vaultUri = new Uri($"https://{vaultName}.vault.azure.net/");
+        builder.Configuration.AddAzureKeyVault(vaultUri, new DefaultAzureCredential());
 
-// Add services to the container.
+        // FIX: Map Account-specific secret
+        var secretValue = builder.Configuration["ConnectionStrings--AccountConnection"];
+        if (!string.IsNullOrEmpty(secretValue))
+        {
+            builder.Configuration["ConnectionStrings:AccountDb"] = secretValue;
+        }
+    }
+}
+
+// This now works for both local (AccountDb in JSON) and cloud (mapped secret)
+var connectionString = builder.Configuration.GetConnectionString("AccountDb");
 
 builder.Services.AddDbContext<AccountDbContext>(options =>
     options.UseSqlServer(connectionString));
@@ -28,7 +46,7 @@ builder.Services.AddMassTransit(x =>
     x.UsingRabbitMq((context, cfg) =>
     {
         var rabbitHost = builder.Configuration["RabbitMqConf:Host"] ?? "localhost";
-        cfg.Host("rabbitmq");
+        cfg.Host(rabbitHost);
 
         // Automatically configures endpoints for all consumers
         cfg.ConfigureEndpoints(context); //automatic way
