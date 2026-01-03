@@ -109,7 +109,10 @@ namespace TrainingSaga
                         context.Saga.StatisticsUpdated = true;
                         Console.WriteLine("Statistics flow finished.");
                     })
-                    .Finalize()
+                    .Finalize(),
+                When(UserHealthMViewUpdated).Then(context => Console.WriteLine("Saga Finalized: TrainingLog confirmed update."))
+                .Finalize() // This marks the Saga as complete and removes it from the DB
+
             );
         }
 

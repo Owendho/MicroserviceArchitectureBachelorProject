@@ -47,6 +47,12 @@ builder.Services.AddMassTransit(x =>
             e.Consumer<UpdatedUserHealthConsumer>(context);
         });*/
 
+        cfg.ReceiveEndpoint("updated-user-health", e =>
+        {
+            // This forces the endpoint to handle this specific command
+            e.Consumer<UpdatedUserHealthConsumer>(context);
+        });
+
         // Automatically configures endpoints for all consumers
         cfg.ConfigureEndpoints(context); //automatic way
 

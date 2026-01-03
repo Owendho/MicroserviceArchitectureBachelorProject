@@ -11,32 +11,36 @@ export const options = {
   ],
 };
 
-export default function () {
-  // Swarm Note: In Swarm, use 'localhost' if running from the manager node 
-  // or the Service Name if running k6 inside the 'microservice_net'.
-  //const url = 'http://localhost:8084/Account/UpdateUserInfo'; 
 
-  const url = 'http://accountservice:8080/Account/UpdateUserInfo';
+
+export default function () {
+// Internal Docker network alias
+const url = 'http://accountservice:8080/Account/UpdateUserInfo';
 
   const payload = JSON.stringify({
-    userId: "3fa85f64-5717-4562-b3fc-2c963f66afa6", // Use a valid GUID format
-    weight: Math.floor(Math.random() * (120 - 50 + 1) + 50), // Random weight 50-120
-    height: Math.floor(Math.random() * (210 - 150 + 1) + 150), // Random height 150-210
+    userId: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    weight: Math.floor(Math.random() * (120 - 50 + 1) + 50),
+    height: Math.floor(Math.random() * (210 - 150 + 1) + 150),
     heartRateMax: 190
   });
 
   const params = {
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: { 'Content-Type': 'application/json' },
   };
 
   const res = http.post(url, payload, params);
 
-  check(res, {
-    'status is 200': (r) => r.status === 200,
-    'has correct message': (r) => r.json().message === "Message published to RabbitMQ!",
-  });
+  // Guard against failed requests to prevent "GoError: body is null"
+  if (res.status === 200) {
+    check(res, {
+      'status is 200': (r) => r.status === 200,
+      'has correct message': (r) => r.json().message === "Message published to RabbitMQ!",
+    });
+  } else {
+    // This will show you exactly what's failing in the console
+    console.warn(`Request failed! Status: ${res.status}, Error: ${res.error}`);
+    check(res, { 'request successful': (r) => r.status === 200 });
+  }
 
   sleep(1); 
 }
