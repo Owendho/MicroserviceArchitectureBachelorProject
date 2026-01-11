@@ -88,6 +88,7 @@ services:
       - ConnectionStrings__DefaultConnection=Server=traininglog-db;Database=TrainingLog;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
       - OTEL_COLLECTOR_HOST=otel-collector
+      
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -106,6 +107,7 @@ services:
       - ConnectionStrings__DefaultConnection=Server=statistics-db;Database=TrainingStatistics;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
       - OTEL_COLLECTOR_HOST=otel-collector
+      
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -124,6 +126,7 @@ services:
       - ConnectionStrings__DefaultConnection=Server=account-db;Database=AccountInfo;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
       - OTEL_COLLECTOR_HOST=otel-collector
+      
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -142,6 +145,7 @@ services:
       - ConnectionStrings__DefaultConnection=Server=trainingsaga-db;Database=TrainingSaga;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
       - OTEL_COLLECTOR_HOST=otel-collector
+      
     depends_on:
       rabbitmq:
         condition: service_healthy

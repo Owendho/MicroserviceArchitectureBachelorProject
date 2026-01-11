@@ -1,4 +1,6 @@
 using MassTransit;
+using MassTransit.Logging;
+using MassTransit.Monitoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -23,6 +25,7 @@ builder.Services.AddDbContext<TrainingSagaDbContext>(options =>
 // 2. Add MassTransit Configuration
 builder.Services.AddMassTransit(x =>
 {
+    x.DisableUsageTelemetry(); // Add this line
     // Register the State Machine and its persistence
     x.AddSagaStateMachine<TrainingSagaStateMachine, TrainingSagaState>()
         .EntityFrameworkRepository(r =>
@@ -40,31 +43,55 @@ builder.Services.AddMassTransit(x =>
         var rabbitHost = builder.Configuration["RabbitMqConf:Host"] ?? "localhost";
         cfg.Host(rabbitHost); //prevously "rabbitmq"
 
+        // ADD THIS: Retry Policy
+        cfg.UseMessageRetry(r =>
+        {
+            // Handle DB timeouts and concurrency issues specifically
+            r.Incremental(5, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2));
+        });
+
+        // OPTIONAL: Add an "In-Memory Outbox" to prevent sending 
+        // messages if the DB fails to save
+        cfg.UseInMemoryOutbox(context);
+
         // This automatically sets up the endpoints for the Saga
         cfg.ConfigureEndpoints(context);
     });
 });
 
+builder.Services.AddOptions<MassTransitHostOptions>()
+    .Configure(options =>
+    {
+        options.WaitUntilStarted = true;
+    });
+
+var serviceName = "TrainingSaga";
+var resourceBuilder = ResourceBuilder.CreateDefault()
+    .AddService(serviceName)
+    .AddTelemetrySdk(); // This adds the SDK version you see in your logs
+
 //Open telemetry metrics
 builder.Services.AddOpenTelemetry()
     .WithMetrics(metrics => metrics
+    .SetResourceBuilder(resourceBuilder)
         .AddAspNetCoreInstrumentation()
-        .AddOtlpExporter(options =>
+        .AddHttpClientInstrumentation()
+        .AddRuntimeInstrumentation() // Essential for CPU/RAM during load tests
+                                     // Use the internal MassTransit meter name
+                                     //.AddMeter(InstrumentationOptions.MeterName)
+        .AddMeter("*") // <--- This forces OTEL to grab EVERY meter it finds
+        .AddMeter("MassTransit")
+        .AddMeter("MassTransit.AspNetCore")
+
+        .AddConsoleExporter() // <--- Add this temporarily
+
+        .AddOtlpExporter((options, readerOptions) =>
         {
             var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
             options.Endpoint = new Uri($"http://{otelHost}:4317");
             options.Protocol = OtlpExportProtocol.Grpc;
-        }))
-    .WithTracing(tracing => tracing
-        .AddAspNetCoreInstrumentation() // Captures incoming HTTP requests
-        .AddHttpClientInstrumentation() // Captures outgoing HTTP calls
-        .AddSource("MassTransit")       // IMPORTANT: Captures RabbitMQ messages & Sagas
-        .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService("TrainingLogService"))
-        .AddOtlpExporter(options =>
-        {
-            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
-            options.Endpoint = new Uri($"http://{otelHost}:4317");
-            options.Protocol = OtlpExportProtocol.Grpc;
+            // This is the correct way to set the 5-second interval for METRICS
+            readerOptions.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 5000;
         }));
 
 builder.Services.AddControllers();

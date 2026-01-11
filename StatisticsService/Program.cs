@@ -1,5 +1,6 @@
 using IqniterMicroservice.Contracts.CompensatingCommands;
 using MassTransit;
+using MassTransit.Monitoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -37,6 +38,7 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddMassTransit(x =>
 {
+    x.DisableUsageTelemetry(); // Add this line// disables usage telemetry
     // Add the consumer
     x.AddConsumer<HeartsMessageConsumer>();
     x.AddConsumer<UpdateStatisticsMViewConsumer>();
@@ -71,29 +73,41 @@ builder.Services.AddMassTransit(x =>
     }); // Correctly closes UsingRabbitMq
 }); // Correctly closes AddMassTransit
 
+builder.Services.AddOptions<MassTransitHostOptions>()
+    .Configure(options =>
+    {
+        options.WaitUntilStarted = true;
+    });
+
+
+var serviceName = "StatisticsService";
+var resourceBuilder = ResourceBuilder.CreateDefault()
+    .AddService(serviceName)
+    .AddTelemetrySdk(); // This adds the SDK version you see in your logs
 
 //Open telemetry metrics
 builder.Services.AddOpenTelemetry()
     .WithMetrics(metrics => metrics
+    .SetResourceBuilder(resourceBuilder)
         .AddAspNetCoreInstrumentation()
-        .AddOtlpExporter(options =>
-        {
-            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
-            options.Endpoint = new Uri($"http://{otelHost}:4317");
-            options.Protocol = OtlpExportProtocol.Grpc;
-        }))
-    .WithTracing(tracing => tracing
-        .AddAspNetCoreInstrumentation() // Captures incoming HTTP requests
-        .AddHttpClientInstrumentation() // Captures outgoing HTTP calls
-        .AddSource("MassTransit")       // IMPORTANT: Captures RabbitMQ messages & Sagas
-        .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService("TrainingLogService"))
-        .AddOtlpExporter(options =>
-        {
-            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
-            options.Endpoint = new Uri($"http://{otelHost}:4317");
-            options.Protocol = OtlpExportProtocol.Grpc;
-        }));
+        .AddHttpClientInstrumentation()
+        .AddRuntimeInstrumentation() // Essential for CPU/RAM during load tests
+                                     // Use the internal MassTransit meter name
+                                     //.AddMeter(InstrumentationOptions.MeterName)
+        .AddMeter("*") // <--- This forces OTEL to grab EVERY meter it finds
+        .AddMeter("MassTransit")
+        .AddMeter("MassTransit.AspNetCore")
 
+        .AddConsoleExporter() // <--- Add this temporarily
+
+        .AddOtlpExporter((options, readerOptions) =>
+        {
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
+            options.Protocol = OtlpExportProtocol.Grpc;
+            // This is the correct way to set the 5-second interval for METRICS
+            readerOptions.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 5000;
+        }));
 
 var app = builder.Build();
 

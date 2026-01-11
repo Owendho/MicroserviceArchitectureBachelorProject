@@ -2,11 +2,14 @@ receivers:
   otlp:
     protocols:
       grpc:
+        endpoint: 0.0.0.0:4317
       http:
+        endpoint: 0.0.0.0:4318
 
 exporters:
   prometheus:
     endpoint: "0.0.0.0:8889"
+    send_timestamps: true
   debug: # Change 'logging' to 'debug' here
     verbosity: detailed
 
@@ -14,7 +17,4 @@ service:
   pipelines:
     metrics:
       receivers: [otlp]
-      exporters: [prometheus]
-    traces:
-      receivers: [otlp]
-      exporters: [debug] # And change it here too
+      exporters: [prometheus, debug]
