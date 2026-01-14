@@ -90,6 +90,19 @@ builder.Services.AddOpenTelemetry()
             options.Protocol = OtlpExportProtocol.Grpc;
             // This is the correct way to set the 5-second interval for METRICS
             readerOptions.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 5000;
+        }))
+    // --- ADD THIS SECTION BELOW ---
+    .WithTracing(tracing => tracing
+        .SetResourceBuilder(resourceBuilder)
+        .AddSource("MassTransit") // This is the "secret sauce" for auditability
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        //.AddEntityFrameworkCoreInstrumentation() // Optional: Proves if DB is the bottleneck
+        .AddOtlpExporter(options =>
+        {
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
+            options.Protocol = OtlpExportProtocol.Grpc;
         }));
 
 var app = builder.Build();

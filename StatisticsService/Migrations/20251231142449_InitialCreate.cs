@@ -10,7 +10,7 @@ namespace StatisticsService.Migrations
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
-        {/*
+        {
             migrationBuilder.CreateTable(
                 name: "CompensatedSagas",
                 columns: table => new
@@ -36,7 +36,7 @@ namespace StatisticsService.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_HeartsLogs", x => x.Id);
-                });*/
+                });
         }
 
         /// <inheritdoc />

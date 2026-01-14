@@ -10,7 +10,7 @@ namespace TrainingSaga.Migrations
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
-        {/*
+        {
             migrationBuilder.CreateTable(
                 name: "TrainingSagaState",
                 columns: table => new
@@ -26,7 +26,7 @@ namespace TrainingSaga.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_TrainingSagaState", x => x.CorrelationId);
-                });*/
+                });
         }
 
         /// <inheritdoc />

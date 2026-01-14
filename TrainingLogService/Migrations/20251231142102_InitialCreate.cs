@@ -10,7 +10,7 @@ namespace TrainingLogService.Migrations
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
-        {/*
+        {
             migrationBuilder.CreateTable(
                 name: "HeartsLogs",
                 columns: table => new
@@ -38,7 +38,7 @@ namespace TrainingLogService.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_UserHealthInfo", x => x.Id);
-                });*/
+                });
         }
 
         /// <inheritdoc />

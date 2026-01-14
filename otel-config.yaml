@@ -13,8 +13,17 @@ exporters:
   debug: # Change 'logging' to 'debug' here
     verbosity: detailed
 
+  otlp/jaeger:
+    endpoint: "jaeger:4317" # Matches service name in stack
+    tls:
+      insecure: true
+
 service:
   pipelines:
     metrics:
       receivers: [otlp]
       exporters: [prometheus, debug]
+# --- ADD THIS PIPELINE ---
+    traces:
+      receivers: [otlp]
+      exporters: [otlp/jaeger, debug]

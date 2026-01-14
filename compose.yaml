@@ -126,7 +126,6 @@ services:
       - ConnectionStrings__DefaultConnection=Server=account-db;Database=AccountInfo;User Id=sa;Password=YourPassword123!;TrustServerCertificate=True;
       - RabbitMqConf__Host=rabbitmq
       - OTEL_COLLECTOR_HOST=otel-collector
-      
     depends_on:
       rabbitmq:
         condition: service_healthy
