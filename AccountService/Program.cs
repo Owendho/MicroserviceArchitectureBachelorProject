@@ -26,6 +26,11 @@ builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
+builder.Services.AddRequestTimeouts(options => {
+    // The first parameter here is the "Key" or "Name" of the policy
+    options.AddPolicy("Strict5Sec", TimeSpan.FromSeconds(5));
+});
+
 builder.Services.AddMassTransit(x =>
 {
     x.DisableUsageTelemetry(); // Add this line
@@ -43,13 +48,30 @@ builder.Services.AddMassTransit(x =>
             h.Password("guest");
             // Ensure the connection stays open rather than reconnecting
             h.PublisherConfirmation = true;
+
+            // ADD THIS LINE BELOW:
+            h.RequestedConnectionTimeout(TimeSpan.FromSeconds(5));
         });
 
         // Automatically configures endpoints for all consumers
         cfg.ConfigureEndpoints(context); //automatic way
 
+        // FIX 2: Circuit Breaker for the Publisher
+        // If RabbitMQ is down, stop trying to send for 30 seconds
+        cfg.UseCircuitBreaker(cb =>
+        {
+            cb.TrackingPeriod = TimeSpan.FromMinutes(1);
+            cb.TripThreshold = 15; // Trip if 15% of messages fail
+            cb.ActiveThreshold = 10; // Trip after 10 consecutive failures
+            cb.ResetInterval = TimeSpan.FromSeconds(30);
+        });
+
+        // FIX 3: Global Retry Policy
+        cfg.UseMessageRetry(r => r.Incremental(3, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
 
     });
+
+
 });
 
 builder.Services.AddOptions<MassTransitHostOptions>()
@@ -148,8 +170,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRequestTimeouts();
 
 app.UseAuthorization();
+
+
 
 app.MapControllers();
 

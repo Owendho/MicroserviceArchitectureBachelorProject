@@ -19,17 +19,26 @@ namespace AccountService.Controllers
         }
 
         [HttpPost("UpdateUserInfo")]
+        [Microsoft.AspNetCore.Http.Timeouts.RequestTimeout("Strict5Sec")]
         public async Task<IActionResult> UpdateHealthInfo([FromBody] UserHealthInfo userHealthInfo)
         {
-            if (userHealthInfo == null)
+            try
             {
-                return BadRequest("Input User info.");
+                if (userHealthInfo == null)
+                {
+                    return BadRequest("Input User info.");
+                }
+
+                //Add logic
+                await _accountService.UpdateUserHealthInfo(userHealthInfo.UserId, userHealthInfo.Weight, userHealthInfo.Height, userHealthInfo.HeartRateMax);
+
+                return Ok(new { message = "Message published to RabbitMQ!", timestamp = DateTime.UtcNow });
+            }
+            catch (OperationCanceledException)
+            {
+                return StatusCode(503, "Service busy or dependency timeout.");
             }
 
-            //Add logic
-            await _accountService.UpdateUserHealthInfo(userHealthInfo.UserId, userHealthInfo.Weight, userHealthInfo.Height, userHealthInfo.HeartRateMax);
-
-            return Ok(new { message = "Message published to RabbitMQ!", timestamp = DateTime.UtcNow });
         }
     }
 }
