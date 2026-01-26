@@ -1,14 +1,25 @@
 using MassTransit;
+using MassTransit.Monitoring;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
-using Microsoft.EntityFrameworkCore;
-using TrainingLogService.Persistance;
-
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using System.Data.Entity;
+using TrainingLogService.Consumers;
+using TrainingLogService.Persistance;
 
 
 var builder = WebApplication.CreateBuilder(args);
+var serviceName = "TrainingLogService";
+var resourceBuilder = ResourceBuilder.CreateDefault()
+    .AddService(serviceName)
+    .AddTelemetrySdk();
+
 var connectionString = builder.Configuration.GetConnectionString("TraininglogDb");
 
 // Add services to the container.
@@ -23,13 +34,33 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddMassTransit(x =>
 {
+    x.DisableUsageTelemetry(); // Add this line
+
     // Add the consumer we created above
-    //x.AddConsumer<TrainningLogConsumer>();
+    x.AddConsumer<UpdatedUserHealthConsumer>();
 
     x.UsingRabbitMq((context, cfg) =>
     {
         var rabbitHost = builder.Configuration["RabbitMqConf:Host"] ?? "localhost";
-        cfg.Host("rabbitmq");
+        cfg.Host(rabbitHost); //prevously "rabbitmq"
+
+        /*
+        cfg.ReceiveEndpoint("traininglog-service", e =>
+        {
+            e.ConfigureConsumer<UpdatedUserHealthConsumer>(context);
+        });
+        *//*
+        cfg.ReceiveEndpoint("traininglog-service", e =>
+        {
+            // This forces the endpoint to handle this specific command
+            e.Consumer<UpdatedUserHealthConsumer>(context);
+        });*/
+
+        cfg.ReceiveEndpoint("updated-user-health", e =>
+        {
+            // This forces the endpoint to handle this specific command
+            e.Consumer<UpdatedUserHealthConsumer>(context);
+        });
 
         // Automatically configures endpoints for all consumers
         cfg.ConfigureEndpoints(context); //automatic way
@@ -38,14 +69,44 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
+
 //Open telemetry metrics
 builder.Services.AddOpenTelemetry()
     .WithMetrics(metrics => metrics
+    .SetResourceBuilder(resourceBuilder)
         .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddRuntimeInstrumentation()
+        .AddMeter("*") 
+        .AddMeter("MassTransit")
+        .AddMeter("MassTransit.AspNetCore")
+
+        .AddConsoleExporter() // <--- Add this temporarily
+
+        .AddOtlpExporter((options, readerOptions) =>
+        {
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
+            options.Protocol = OtlpExportProtocol.Grpc;
+            // This is the correct way to set the 5-second interval for METRICS
+            readerOptions.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 5000;
+        }))
+    .WithTracing(tracing => tracing
+        .SetResourceBuilder(resourceBuilder)
+        .AddSource("MassTransit")
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
         .AddOtlpExporter(options =>
         {
-            // This is the internal AKS address of your OTel Collector
-            options.Endpoint = new Uri("http://otel-collector.monitoring.svc.cluster.local:4317");
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
+            options.Protocol = OtlpExportProtocol.Grpc;
+        }))
+    .WithLogging(logging => logging
+        .AddOtlpExporter(options =>
+        {
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
             options.Protocol = OtlpExportProtocol.Grpc;
         }));
 
@@ -53,10 +114,41 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<TrainingLogDbContext>();
-    db.Database.Migrate();
-}
+    var services = scope.ServiceProvider;
+    try
+    {
+        var context = services.GetRequiredService<TrainingLogDbContext>();
 
+        // 1. Wait/Retry logic (Optional but helpful for Docker)
+        // Ensure the SQL Server is actually ready to accept commands
+        var canConnect = context.Database.CanConnect();
+
+        // 2. Apply Migrations
+        // Migrate() handles both creation and updates. 
+        // If it still fails, the DB might be in a "Partial" state.
+        int retries = 5;
+        while (retries > 0)
+        {
+            if (context.Database.CanConnect()) break;
+            await Task.Delay(15000);
+            retries--;
+        }
+
+        context.Database.Migrate();
+    }
+    catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 1801)
+    {
+        // If we hit this, we can safely ignore the create error and just try to migrate.
+        var context = services.GetRequiredService<TrainingLogDbContext>();
+        context.Database.Migrate();
+    }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "An error occurred while migrating the database.");
+        throw;
+    }
+}
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {

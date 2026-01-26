@@ -23,7 +23,7 @@ namespace StatisticsService.Consumers
 
             if(heartsLog == null)
             {
-                heartsLog = new HeartsLog { UserID = context.Message.UserId };
+                heartsLog = new HeartsLog {Id = Guid.NewGuid(), UserID = context.Message.UserId };
                 _statisticsDbContext.HeartsLogs.Add(heartsLog);
             }
 

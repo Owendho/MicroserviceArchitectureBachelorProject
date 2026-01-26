@@ -14,5 +14,15 @@ namespace TrainingSaga
         public Guid UserId { get; set; }
         public int TotalHearts { get; set; }
 
+        // Optional: Track completion of individual steps
+        public bool StatisticsUpdated { get; set; }
+        public bool UserHealthUpdated { get; set; }
+
+        // Temporary storage for Health Data (to be sent to TrainingLog later)
+        public int Weight { get; set; }
+        public int Height { get; set; }
+        public int HeartRateMax { get; set; }
+
+
     }
 }

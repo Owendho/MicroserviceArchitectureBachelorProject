@@ -5,14 +5,14 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using StatisticsService.Persistance;
+using TrainingLogService.Persistance;
 
 #nullable disable
 
-namespace StatisticsService.Migrations
+namespace TrainingLogService.Migrations
 {
-    [DbContext(typeof(StatisticsDbContext))]
-    [Migration("20251229154408_InitialCreate")]
+    [DbContext(typeof(TrainingLogDbContext))]
+    [Migration("20251231142102_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -25,7 +25,7 @@ namespace StatisticsService.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("StatisticsService.DataModels.HeartsLog", b =>
+            modelBuilder.Entity("TrainingLogService.DataModels.HeartsLog", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -43,6 +43,29 @@ namespace StatisticsService.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("HeartsLogs");
+                });
+
+            modelBuilder.Entity("TrainingLogService.DataModels.UserHealthInfo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("HeartRateMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("UserID")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("UserHealthInfo");
                 });
 #pragma warning restore 612, 618
         }

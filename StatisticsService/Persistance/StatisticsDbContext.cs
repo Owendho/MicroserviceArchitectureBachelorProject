@@ -15,5 +15,8 @@ namespace StatisticsService.Persistance
         }
         */
         public DbSet<HeartsLog> HeartsLogs { get; set; }
+        public DbSet<CompensatedSaga> CompensatedSagas { get; set; }
+
+
     }
 }

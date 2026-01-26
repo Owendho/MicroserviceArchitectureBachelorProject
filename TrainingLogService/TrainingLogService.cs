@@ -18,7 +18,7 @@ namespace TrainingLogService
 
         public async Task AddHearts(Guid userId, int count)
         {
-            var log = new HeartsLog { UserID = userId, HeartsCount  = count, TimeElapsed = DateTime.Now};
+            var log = new HeartsLog { Id = Guid.NewGuid(),UserID = userId, HeartsCount  = count, TimeElapsed = DateTime.Now};
             _trainingLogDb.Add(log);
             await _trainingLogDb.SaveChangesAsync();
 

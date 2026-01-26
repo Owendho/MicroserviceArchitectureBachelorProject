@@ -9,6 +9,8 @@ namespace TrainingLogService.Persistance
     {
         public TrainingLogDbContext(DbContextOptions<TrainingLogDbContext> options) : base(options) { }
         public DbSet<HeartsLog> HeartsLogs { get; set; }
+        public DbSet<UserHealthInfo> UserHealthInfo { get; set; }
+
 
     }
 }

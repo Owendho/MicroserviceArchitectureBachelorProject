@@ -12,7 +12,7 @@ using TrainingSaga;
 namespace TrainingSaga.Migrations
 {
     [DbContext(typeof(TrainingSagaDbContext))]
-    [Migration("20251230104828_InitialCreate")]
+    [Migration("20251231142511_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -41,8 +41,14 @@ namespace TrainingSaga.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<bool>("StatisticsUpdated")
+                        .HasColumnType("bit");
+
                     b.Property<int>("TotalHearts")
                         .HasColumnType("int");
+
+                    b.Property<bool>("UserHealthUpdated")
+                        .HasColumnType("bit");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");

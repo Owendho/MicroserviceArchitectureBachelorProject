@@ -22,6 +22,23 @@ namespace StatisticsService.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("StatisticsService.DataModels.CompensatedSaga", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CompensatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CompensatedSagas");
+                });
+
             modelBuilder.Entity("StatisticsService.DataModels.HeartsLog", b =>
                 {
                     b.Property<Guid>("Id")
