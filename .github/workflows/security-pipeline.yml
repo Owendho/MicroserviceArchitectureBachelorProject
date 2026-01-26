@@ -1,93 +1,149 @@
+# =============================================================================
+# Security and CI Pipeline
+# =============================================================================
+# This workflow performs automated security scanning on the codebase including:
+# - Dependency vulnerability scanning (.NET packages)
+# - Container image vulnerability scanning (Docker images)
+# - License compliance checking
+# =============================================================================
+
 name: Security and CI Pipeline
 
+# Trigger conditions: Run on all pull requests and pushes to master branch
 on:
-  pull_request:
+  pull_request:  # Runs on all PRs to any branch
   push:
-    branches: [ "master" ]
+    branches: [ "master" ]  # Runs only when pushing to master
 
+# =============================================================================
+# Job 1: SAST and Dependency Scanning
+# =============================================================================
+# Scans the source code and dependencies for known vulnerabilities
+# This job must pass before container scanning begins
+# =============================================================================
 jobs:
   sast-and-deps:
     runs-on: ubuntu-latest
     steps:
+      # Step 1: Checkout the repository code
       - uses: actions/checkout@v4
 
-      # .NET specific setup
+      # Step 2: Setup .NET 10 SDK
+      # Required to restore packages and run vulnerability scans
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.x'  # Matches project target framework
 
-      # .NET dependency vulnerability scan
+      # Step 3: Restore NuGet packages
+      # Downloads all project dependencies from NuGet
       - name: Restore dependencies
         run: dotnet restore
 
+      # Step 4: Native .NET vulnerability scanner
+      # Checks all direct and transitive NuGet packages for known CVEs
+      # Will FAIL the build if vulnerabilities are found
       - name: .NET vulnerability scan
         run: dotnet list package --vulnerable --include-transitive
-        continue-on-error: false
+        continue-on-error: false  # Stops workflow if vulnerabilities detected
 
-      # Trivy filesystem scan
+      # Step 5: Trivy filesystem scan
+      # Secondary scan using Trivy to catch library vulnerabilities
+      # Scans CRITICAL and HIGH severity issues only
       - name: Trivy dependency scan
         uses: aquasecurity/trivy-action@0.24.0
         with:
-          scan-type: fs
-          scan-ref: .
-          vuln-type: library
-          severity: CRITICAL,HIGH
-          format: sarif
+          scan-type: fs              # Filesystem scan mode
+          scan-ref: .                # Scan current directory
+          vuln-type: library         # Focus on library vulnerabilities
+          severity: CRITICAL,HIGH    # Only fail on serious issues
+          format: sarif              # Output in SARIF format for GitHub Security
           output: trivy-results.sarif
-          exit-code: "1"
+          exit-code: "1"             # Fail workflow if vulnerabilities found
 
+      # Step 6: Upload scan results to GitHub Security tab
+      # Makes vulnerabilities visible in the repository Security tab
+      # Runs even if previous steps fail (if: always())
       - name: Upload Trivy results to GitHub Security
         uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
           sarif_file: trivy-results.sarif
 
+# =============================================================================
+# Job 2: Container Build and Scanning
+# =============================================================================
+# Builds Docker images for each microservice and scans them for vulnerabilities
+# Uses a matrix strategy to handle multiple services in parallel
+# =============================================================================
   build-and-container-scan:
     runs-on: ubuntu-latest
-    needs: [sast-and-deps]
+    needs: [sast-and-deps]  # Only runs if dependency scanning passes
     strategy:
       matrix:
-        service: [AccountService]  # Add other services: [AccountService, OrderService, etc.]
+        # List all microservices to scan here
+        # Each service will be built and scanned in parallel
+        service: [AccountService]  # TODO: Add OrderService, PaymentService, etc.
     steps:
+      # Step 1: Checkout code for building containers
       - uses: actions/checkout@v4
 
+      # Step 2: Build Docker image for the service
+      # Tags image with git commit SHA for traceability
+      # Expects Dockerfile at: <ServiceName>/Dockerfile
       - name: Build Docker image for ${{ matrix.service }}
         run: |
           docker build -t ${{ matrix.service }}:${{ github.sha }} \
             -f ${{ matrix.service }}/Dockerfile .
 
-      # Container scanning
+      # Step 3: Scan the built container image for vulnerabilities
+      # Checks both OS packages and application libraries
+      # Scans for CRITICAL and HIGH severity CVEs
       - name: Trivy container scan for ${{ matrix.service }}
         uses: aquasecurity/trivy-action@0.24.0
         with:
-          image-ref: ${{ matrix.service }}:${{ github.sha }}
-          vuln-type: os,library
-          severity: CRITICAL,HIGH
-          format: sarif
+          image-ref: ${{ matrix.service }}:${{ github.sha }}  # Image to scan
+          vuln-type: os,library      # Scan OS and library vulnerabilities
+          severity: CRITICAL,HIGH    # Only critical/high severity
+          format: sarif              # GitHub-compatible format
           output: trivy-${{ matrix.service }}.sarif
-          exit-code: "1"
+          exit-code: "1"             # Fail if vulnerabilities found
 
+      # Step 4: Upload container scan results to GitHub Security
+      # Creates separate security alerts for each microservice
       - name: Upload container scan results
         uses: github/codeql-action/upload-sarif@v3
-        if: always()
+        if: always()  # Upload even if scan failed
         with:
           sarif_file: trivy-${{ matrix.service }}.sarif
 
-  # Optional: License compliance check
+# =============================================================================
+# Job 3: License Compliance Check (Optional)
+# =============================================================================
+# Scans all NuGet packages for their licenses
+# Helps identify GPL, AGPL, or other restrictive licenses
+# Runs independently of other jobs
+# =============================================================================
   license-check:
     runs-on: ubuntu-latest
     steps:
+      # Step 1: Checkout code
       - uses: actions/checkout@v4
 
+      # Step 2: Setup .NET SDK
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
+      # Step 3: Install license scanning tool
+      # dotnet-project-licenses generates license reports
       - name: Install dotnet-project-licenses
         run: dotnet tool install --global dotnet-project-licenses
 
+      # Step 4: Generate license report
+      # Creates a report of all package licenses in the project
+      # Output saved to 'licenses' directory
       - name: Check licenses
         run: |
           dotnet restore
