@@ -8,7 +8,6 @@ namespace TrainingSaga
         public TrainingSagaDbContext(DbContextOptions<TrainingSagaDbContext> options) : base(options)
         {
         }
-
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);

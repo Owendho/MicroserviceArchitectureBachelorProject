@@ -1,6 +1,9 @@
 <Solution>
   <Project Path="AccountService/AccountService.csproj" Id="1709ab5b-5c55-47c5-8a00-f0e7862dc3b2" />
+  <Project Path="BillingService/BillingService.csproj" Id="71c8a873-2dbf-4022-a588-61cd7eb2d5ce" />
   <Project Path="IqniterMicroservice.Contracts/IqniterMicroservice.Contracts.csproj" Id="6c230bc7-8817-4f52-bcf4-3534eba19181" />
+  <Project Path="OrderService/OrderService.csproj" Id="b66675c9-2241-4e7e-870b-549733837466" />
+  <Project Path="ProductService/ProductService.csproj" Id="65e1ef5f-1ffc-4469-ae73-4b2ce43d26f4" />
   <Project Path="StatisticsService/StatisticsService.csproj" />
   <Project Path="TrainingLogService/TrainingLogService.csproj" />
   <Project Path="TrainingSaga/TrainingSaga.csproj" Id="e2135085-c8a7-4315-9b9f-4b7aece08fa9" />
