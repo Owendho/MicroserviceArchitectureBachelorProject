@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -14,6 +15,11 @@ using TrainingLogService.Persistance;
 
 
 var builder = WebApplication.CreateBuilder(args);
+var serviceName = "TrainingLogService";
+var resourceBuilder = ResourceBuilder.CreateDefault()
+    .AddService(serviceName)
+    .AddTelemetrySdk();
+
 var connectionString = builder.Configuration.GetConnectionString("TraininglogDb");
 
 // Add services to the container.
@@ -63,10 +69,6 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-var serviceName = "TrainingLogService";
-var resourceBuilder = ResourceBuilder.CreateDefault()
-    .AddService(serviceName)
-    .AddTelemetrySdk(); // This adds the SDK version you see in your logs
 
 //Open telemetry metrics
 builder.Services.AddOpenTelemetry()
@@ -74,10 +76,8 @@ builder.Services.AddOpenTelemetry()
     .SetResourceBuilder(resourceBuilder)
         .AddAspNetCoreInstrumentation()
         .AddHttpClientInstrumentation()
-        .AddRuntimeInstrumentation() // Essential for CPU/RAM during load tests
-                                     // Use the internal MassTransit meter name
-                                     //.AddMeter(InstrumentationOptions.MeterName)
-        .AddMeter("*") // <--- This forces OTEL to grab EVERY meter it finds
+        .AddRuntimeInstrumentation()
+        .AddMeter("*") 
         .AddMeter("MassTransit")
         .AddMeter("MassTransit.AspNetCore")
 
@@ -91,13 +91,18 @@ builder.Services.AddOpenTelemetry()
             // This is the correct way to set the 5-second interval for METRICS
             readerOptions.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 5000;
         }))
-    // --- ADD THIS SECTION BELOW ---
     .WithTracing(tracing => tracing
         .SetResourceBuilder(resourceBuilder)
-        .AddSource("MassTransit") // This is the "secret sauce" for auditability
+        .AddSource("MassTransit")
         .AddAspNetCoreInstrumentation()
         .AddHttpClientInstrumentation()
-        //.AddEntityFrameworkCoreInstrumentation() // Optional: Proves if DB is the bottleneck
+        .AddOtlpExporter(options =>
+        {
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
+            options.Protocol = OtlpExportProtocol.Grpc;
+        }))
+    .WithLogging(logging => logging
         .AddOtlpExporter(options =>
         {
             var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
@@ -133,7 +138,6 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 1801)
     {
-        // Error 1801 is "Database already exists". 
         // If we hit this, we can safely ignore the create error and just try to migrate.
         var context = services.GetRequiredService<TrainingLogDbContext>();
         context.Database.Migrate();

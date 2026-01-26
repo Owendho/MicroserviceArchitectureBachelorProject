@@ -174,7 +174,7 @@ services:
     networks:
       - iqniter_app_network
     deploy:
-      replicas: 3
+      replicas: 2
 
   trainingsaga:
     image: lucanvil/trainingsaga:latest

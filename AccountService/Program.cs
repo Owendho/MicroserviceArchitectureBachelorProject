@@ -1,18 +1,30 @@
 using AccountService.Persistance;
 using MassTransit;
-using OpenTelemetry.Extensions.Hosting;
 using MassTransit.Logging;
 using MassTransit.Monitoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using OpenTelemetry.Exporter;
+using OpenTelemetry.Extensions.Hosting;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using System.Xml.Linq;
 
 var builder = WebApplication.CreateBuilder(args);
+var serviceName = "AccountService";
+var resourceBuilder = ResourceBuilder.CreateDefault()
+    .AddService(serviceName)
+    .AddTelemetrySdk();
+
+builder.Logging.AddOpenTelemetry(options =>
+{
+    options.SetResourceBuilder(resourceBuilder);
+    options.IncludeFormattedMessage = true;
+    options.IncludeScopes = true;
+});
 var connectionString = builder.Configuration.GetConnectionString("AccountDb");
 
 // Add services to the container.
@@ -33,11 +45,7 @@ builder.Services.AddRequestTimeouts(options => {
 
 builder.Services.AddMassTransit(x =>
 {
-    x.DisableUsageTelemetry(); // Add this line
-    // Add the consumer we created above
-    //x.AddConsumer<TrainningLogConsumer>();
-
-    //x.UsingInMemory();
+    x.DisableUsageTelemetry(); 
 
     
     x.UsingRabbitMq((context, cfg) =>
@@ -56,7 +64,7 @@ builder.Services.AddMassTransit(x =>
         // Automatically configures endpoints for all consumers
         cfg.ConfigureEndpoints(context); //automatic way
 
-        // FIX 2: Circuit Breaker for the Publisher
+        
         // If RabbitMQ is down, stop trying to send for 30 seconds
         cfg.UseCircuitBreaker(cb =>
         {
@@ -66,7 +74,7 @@ builder.Services.AddMassTransit(x =>
             cb.ResetInterval = TimeSpan.FromSeconds(30);
         });
 
-        // FIX 3: Global Retry Policy
+        //Global Retry Policy
         cfg.UseMessageRetry(r => r.Incremental(3, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
 
     });
@@ -82,10 +90,6 @@ builder.Services.AddOptions<MassTransitHostOptions>()
     });
 
 
-var serviceName = "AccountService";
-var resourceBuilder = ResourceBuilder.CreateDefault()
-    .AddService(serviceName)
-    .AddTelemetrySdk(); // This adds the SDK version you see in your logs
 
 //Open telemetry metrics
 builder.Services.AddOpenTelemetry()
@@ -117,6 +121,13 @@ builder.Services.AddOpenTelemetry()
         .AddAspNetCoreInstrumentation()
         .AddHttpClientInstrumentation()
         //.AddEntityFrameworkCoreInstrumentation() // Optional: Proves if DB is the bottleneck
+        .AddOtlpExporter(options =>
+        {
+            var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
+            options.Endpoint = new Uri($"http://{otelHost}:4317");
+            options.Protocol = OtlpExportProtocol.Grpc;
+        }))
+    .WithLogging(logging => logging
         .AddOtlpExporter(options =>
         {
             var otelHost = builder.Configuration["OTEL_COLLECTOR_HOST"] ?? "otel-collector";
