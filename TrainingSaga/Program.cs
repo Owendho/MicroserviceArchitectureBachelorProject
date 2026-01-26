@@ -40,7 +40,9 @@ builder.Services.AddMassTransit(x =>
             r.UseSqlServer();
         });
 
-
+    // 2. Add the Scheduler 
+    // This tells the saga how to send the delayed SagaTimeoutExpired message
+    x.AddMessageScheduler(new Uri("queue:scheduler"));
 
     // Configure the RabbitMQ Transport
     x.UsingRabbitMq((context, cfg) =>
@@ -93,7 +95,6 @@ builder.Services.AddOpenTelemetry()
             // This is the correct way to set the 5-second interval for METRICS
             readerOptions.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 5000;
         }))
-    // --- ADD THIS SECTION BELOW ---
     .WithTracing(tracing => tracing
         .SetResourceBuilder(resourceBuilder)
         .AddSource("MassTransit") // For auditability

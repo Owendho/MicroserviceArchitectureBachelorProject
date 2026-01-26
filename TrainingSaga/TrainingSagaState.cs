@@ -23,6 +23,8 @@ namespace TrainingSaga
         public int Height { get; set; }
         public int HeartRateMax { get; set; }
 
+        public Guid? ExpirationId { get; set; }
+
 
     }
 }

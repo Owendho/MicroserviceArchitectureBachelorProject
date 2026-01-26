@@ -1,3 +1,4 @@
+using AccountService.Consumers;
 using AccountService.Persistance;
 using MassTransit;
 using MassTransit.Logging;
@@ -25,6 +26,7 @@ builder.Logging.AddOpenTelemetry(options =>
     options.IncludeFormattedMessage = true;
     options.IncludeScopes = true;
 });
+
 var connectionString = builder.Configuration.GetConnectionString("AccountDb");
 
 // Add services to the container.
@@ -45,9 +47,10 @@ builder.Services.AddRequestTimeouts(options => {
 
 builder.Services.AddMassTransit(x =>
 {
-    x.DisableUsageTelemetry(); 
+    x.DisableUsageTelemetry();
 
-    
+    x.AddConsumer<RevertUserAccountUpdateConsumer>();
+
     x.UsingRabbitMq((context, cfg) =>
     {
         var rabbitHost = builder.Configuration["RabbitMqConf:Host"] ?? "localhost";
@@ -97,14 +100,12 @@ builder.Services.AddOpenTelemetry()
     .SetResourceBuilder(resourceBuilder)
         .AddAspNetCoreInstrumentation()
         .AddHttpClientInstrumentation()
-        .AddRuntimeInstrumentation() // Essential for CPU/RAM during load tests
-                                     // Use the internal MassTransit meter name
-                                     //.AddMeter(InstrumentationOptions.MeterName)
-        .AddMeter("*") // <--- This forces OTEL to grab EVERY meter it finds
+        .AddRuntimeInstrumentation() 
+        .AddMeter("*")
         .AddMeter("MassTransit")
         .AddMeter("MassTransit.AspNetCore")
 
-        .AddConsoleExporter() // <--- Add this temporarily
+        .AddConsoleExporter()
 
         .AddOtlpExporter((options, readerOptions) =>
         {
@@ -114,7 +115,6 @@ builder.Services.AddOpenTelemetry()
             // This is the correct way to set the 5-second interval for METRICS
             readerOptions.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 5000;
         }))
-    // --- ADD THIS SECTION BELOW ---
     .WithTracing(tracing => tracing
         .SetResourceBuilder(resourceBuilder)
         .AddSource("MassTransit") // This is the "secret sauce" for auditability
@@ -162,7 +162,6 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 1801)
     {
-        // Error 1801 is "Database already exists". 
         // If we hit this, we can safely ignore the create error and just try to migrate.
         var context = services.GetRequiredService<AccountDbContext>();
         context.Database.Migrate();
